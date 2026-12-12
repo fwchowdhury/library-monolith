@@ -1,0 +1,31 @@
+@startuml
+title Part 1: check out a book, then return it late
+
+actor Client
+participant LibraryServer
+participant LibraryFacade
+participant LoanFactory
+participant "Repository<Loan>" as LoanRepo
+participant StandardReturnProcess
+participant HoldQueue
+participant HoldNotifier
+
+Client -> LibraryServer : POST /checkout?memberId&isbn
+LibraryServer -> LibraryFacade : checkout(memberId, isbn)
+LibraryFacade -> LoanFactory : create(memberId, isbn, today)
+LoanFactory --> LibraryFacade : Loan (due in 14 days)
+LibraryFacade -> LoanRepo : save(loan)
+LibraryFacade --> LibraryServer : Loan
+LibraryServer --> Client : 201 loanId, dueDate
+
+Client -> LibraryServer : POST /returns?loanId
+LibraryServer -> LibraryFacade : returnLoan(loanId)
+LibraryFacade -> StandardReturnProcess : process(loan, book, today)
+StandardReturnProcess -> StandardReturnProcess : daysLate, fee = PerDayFee
+StandardReturnProcess -> HoldQueue : next(isbn)
+HoldQueue --> StandardReturnProcess : Hold (if someone is waiting)
+StandardReturnProcess -> HoldNotifier : bookAvailable(isbn, memberId)
+StandardReturnProcess --> LibraryFacade : feeCents
+LibraryFacade --> LibraryServer : feeCents
+LibraryServer --> Client : 200 feeCents
+@enduml

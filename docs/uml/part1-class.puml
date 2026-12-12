@@ -1,0 +1,98 @@
+@startuml
+title Part 1: Library checkout (class diagram)
+
+package "web" {
+  class LibraryServer {
+    +start()
+    +port(): int
+  }
+}
+
+package "facade" {
+  class LibraryFacade {
+    +addBook(isbn, title, author, copies)
+    +search(term): List<Book>
+    +registerMember(id, name)
+    +checkout(memberId, isbn): Loan
+    +placeHold(memberId, isbn): int
+    +returnLoan(loanId): long
+  }
+}
+
+package "domain" {
+  class Book {
+    +isAvailable(): boolean
+    +availableCopies(): int
+    -checkOutCopy()
+    -returnCopy()
+  }
+  class Member {
+    +addFee(cents)
+    +owedCents(): long
+  }
+  class Loan {
+    +dueDate(): LocalDate
+    +isOpen(): boolean
+    -close(date)
+  }
+  record Hold {
+    memberId
+    isbn
+  }
+  class HoldQueue {
+    +place(hold)
+    +next(isbn): Optional<Hold>
+    +size(isbn): int
+  }
+  class LoanFactory {
+    +create(memberId, isbn, date): Loan
+  }
+  abstract class ReturnProcess {
+    +process(loan, book, date): long
+    #{abstract} feePolicy(): LateFeePolicy
+  }
+  class StandardReturnProcess {
+    #feePolicy(): LateFeePolicy
+  }
+  interface LateFeePolicy {
+    +cents(daysLate): long
+  }
+  class PerDayFee {
+    +cents(daysLate): long
+  }
+  interface HoldObserver {
+    +bookAvailable(isbn, memberId)
+  }
+  class HoldNotifier {
+    +bookAvailable(isbn, memberId)
+    +sent(): List<String>
+  }
+}
+
+package "repository" {
+  interface Repository<T, ID> {
+    +save(item)
+    +findById(id): Optional<T>
+    +findAll(): List<T>
+  }
+  class InMemoryRepository<T, ID> {
+    +save(item)
+    +findById(id): Optional<T>
+    +findAll(): List<T>
+  }
+}
+
+LibraryServer --> LibraryFacade
+LibraryFacade --> Repository : uses (Book, Member, Loan)
+LibraryFacade --> HoldQueue
+LibraryFacade --> ReturnProcess
+LibraryFacade --> LoanFactory
+Repository <|.. InMemoryRepository
+ReturnProcess <|-- StandardReturnProcess
+ReturnProcess --> LateFeePolicy
+ReturnProcess --> HoldQueue
+ReturnProcess --> HoldObserver
+LateFeePolicy <|.. PerDayFee
+HoldObserver <|.. HoldNotifier
+HoldQueue o-- Hold
+@enduml
